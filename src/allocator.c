@@ -1,4 +1,5 @@
 #include "../include/allocator.h"
+#include <stdio.h>
 
 static Header free_list;
 static Header *last = nullptr;
@@ -64,13 +65,15 @@ void my_free(void *ptr) {
         return;
     }
     Header *block = (Header *)ptr - 1;
-    for(Header *right = last->next, *left = last ;  ; left = right, right = right->next)
+    for(Header *right = last->next, *left = last;;left = right, right = right->next)
     {
-        if((block >= left && block < left + left->size) ||(block >= right && block < right + right->size))
+        if((block >= left && block < left + left->size) || (block >= right && block < right + right->size))
         {
-            fprintf(stderr, "Double free detected: %p\n", block);
+            fprintf(stderr, "Double free detected exiting...\n");
+            free_cores();
+            exit(-1);
         }
-        if(block > left ||( left >= right))
+        if(block > left && (block < right || left >= right))
         {
             bool l_merge = ((left + left->size) == block);
             bool r_merge = ((block + block->size) == right);
@@ -90,9 +93,7 @@ void my_free(void *ptr) {
                 {
                     left->next = block;
                     block->next = right->next;
-                    right->next = nullptr;
                     block->size += right->size;
-                    printf("R: %p %p\n", block +(block->size - right->size), right);
                 }
 
             }
@@ -102,6 +103,7 @@ void my_free(void *ptr) {
                 block->next = right;
                 left->next = block;
             }
+            last = left;
             return;
         }
     }
@@ -110,11 +112,13 @@ void my_free(void *ptr) {
 int free_cores()
 {
     Header *p = last->next;
+    Header *next;
     while(p != last) {
+        next = p->next;
         if ((p != &free_list) && munmap(p, p->size * sizeof(Header)) == -1) {
             return -1;
         }
-        p = p->next;
+        p = next;
     }
        return 0;
 }
